@@ -29,9 +29,7 @@ class MyServerCallbacks: public BLEServerCallbacks {
 
 //NOTE: on write/notify, the counter characteristic is the stitch count
 // BUT on read, the counter characteristic is the pause flag
-
-//TODO: make this pause callback
-class CharacteristicCallback : public BLECharacteristicCallbacks {
+class PauseCallback : public BLECharacteristicCallbacks {
     void onWrite(BLECharacteristic* pCharacteristic){
         std::string value = pCharacteristic->getValue();
 
@@ -60,6 +58,12 @@ class CharacteristicCallback : public BLECharacteristicCallbacks {
 //         Serial.print("New count received from app");
 //     }
 // };
+class CounterCallback : public BLECharacteristicCallbacks {
+    void onWrite(BLECharacteristic* pCharacteristic){
+        std::string value = pCharacteristic->getValue();
+
+    }
+}
 
 bool getPauseState(){
     return isPaused;
@@ -79,14 +83,13 @@ void setupBLE(const char* deviceName = "Smart_Hook"){
                     );
     BLEDescriptor *pDescriptor = new BLEDescriptor((uint16_t)0x2902); //for notifications
     pCounterCharacteristic->addDescriptor(pDescriptor);
-    pCounterCharacteristic->setCallbacks(new CharacteristicCallback());
+    pCounterCharacteristic->setCallbacks(new CounterCallback());
 
-    // pPauseCharacteristic = pService->createCharacteristic(
-    //     PAUSE_CHARACTERISTIC_UUID,
-    //     BLECharacteristic::PROPERTY_READ |
-    //     BLECharacteristic::PROPERTY_WRITE 
-    // );
-    // pPauseCharacteristic->setCallbacks(new PauseCallback());
+    pPauseCharacteristic = pService->createCharacteristic(
+        PAUSE_CHARACTERISTIC_UUID,
+        BLECharacteristic::PROPERTY_WRITE
+    );
+    pPauseCharacteristic->setCallbacks(new PauseCallback());
 
     pService->start();
 
