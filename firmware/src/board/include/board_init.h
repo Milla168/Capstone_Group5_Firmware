@@ -1,6 +1,6 @@
 #pragma once
 #include "esp_err.h"
-#include "board/i2c_bus.h"
+#include "board/include/i2c_bus.h"
 
 namespace board {
 

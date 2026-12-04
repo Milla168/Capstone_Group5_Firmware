@@ -1,5 +1,5 @@
-#include "board/board_init.h"
-#include "board/pins.h"
+#include "board/include/board_init.h"
+#include "board/include/pins.h"
 #include "nvs_flash.h"
 #include "esp_log.h"
 #include "esp_check.h"

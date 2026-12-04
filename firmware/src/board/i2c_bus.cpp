@@ -1,4 +1,4 @@
-#include "board/i2c_bus.h"
+#include "board/include/i2c_bus.h"
 
 esp_err_t I2cBus::init(gpio_num_t sda, gpio_num_t scl, uint32_t hz)
 {
