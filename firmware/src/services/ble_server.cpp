@@ -2,7 +2,7 @@
 #include <BLEUtils.h>
 #include <BLEServer.h>
 #include <ble_server.h>
-#include <main.cpp>
+#include <main_old.cpp>
 
 // Service and charactersitic UUIDs
 #define SERVICE_UUID "3fef7f66-b8a3-4c26-ba26-4aa6442d980b"
