@@ -1,4 +1,5 @@
 #include "board/include/i2c_bus.h"
+#include <cstring>
 
 esp_err_t I2cBus::init(gpio_num_t sda, gpio_num_t scl, uint32_t hz)
 {
@@ -26,6 +27,18 @@ esp_err_t I2cDevice::writeReg(uint8_t reg, uint8_t value)
 {
     const uint8_t data[2] = {reg, value};
     return i2c_master_transmit(dev_, data, sizeof(data), kTimeoutMs);
+}
+
+esp_err_t I2cDevice::writeRegs(uint8_t reg, const uint8_t* data, size_t len)
+{
+    if (len > kMaxWrite) {
+        return ESP_ERR_INVALID_SIZE;
+    }
+    // Register address and payload must go out in one transaction
+    uint8_t buf[1 + kMaxWrite];
+    buf[0] = reg;
+    std::memcpy(&buf[1], data, len);
+    return i2c_master_transmit(dev_, buf, len + 1, kTimeoutMs);
 }
 
 esp_err_t I2cDevice::readRegs(uint8_t reg, uint8_t* buf, size_t len)

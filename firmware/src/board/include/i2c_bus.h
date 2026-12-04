@@ -20,9 +20,11 @@ class I2cDevice {
 public:
     esp_err_t attach(I2cBus& bus, uint8_t addr) { return bus.addDevice(addr, &dev_); }
     esp_err_t writeReg(uint8_t reg, uint8_t value);
+    esp_err_t writeRegs(uint8_t reg, const uint8_t* data, size_t len);
     esp_err_t readRegs(uint8_t reg, uint8_t* buf, size_t len);
 
 private:
     static constexpr int kTimeoutMs = 50;
+    static constexpr size_t kMaxWrite = 32;
     i2c_master_dev_handle_t dev_ = nullptr;
 };
