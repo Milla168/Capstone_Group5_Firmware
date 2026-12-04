@@ -1,0 +1,23 @@
+dependencies:
+  espp/base_peripheral: '>=1.0'
+  espp/math: '>=1.0'
+  idf:
+    version: '>=5.0'
+description: LSM6DSO IMU component for the 6-axis inertial measurement unit (IMU)
+  sensor.
+documentation: https://esp-cpp.github.io/espp/imu/lsm6dso.html
+license: MIT
+maintainers:
+- William Emfinger <waemfinger@gmail.com>
+repository: git://github.com/esp-cpp/espp.git
+repository_info:
+  commit_sha: 0bb7b005ab1fc333a4ebad1a2ab86ae1d8b9cf95
+  path: components/lsm6dso
+tags:
+- cpp
+- Component
+- LSM6DSO
+- IMU
+- Peripheral
+url: https://github.com/esp-cpp/espp/tree/main/components/lsm6dso
+version: 1.5.0
