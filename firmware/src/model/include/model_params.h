@@ -43,7 +43,7 @@ constexpr float NORM_STD[NUM_CHANNELS] = {
 // Update these if the model is reconverted (inference_init() checks them).
 // ---------------------------------------------------------------------------
 
-constexpr float INPUT_SCALE       = 0.03121445f;
+constexpr float INPUT_SCALE       = 0.031214451f;   // exact float32 of the model's input scale
 constexpr int   INPUT_ZERO_POINT  = -4;
 constexpr float OUTPUT_SCALE      = 0.00390625f;
 constexpr int   OUTPUT_ZERO_POINT = -128;
@@ -52,5 +52,12 @@ constexpr int   OUTPUT_ZERO_POINT = -128;
 // Stitch decision
 // ---------------------------------------------------------------------------
 
-constexpr float THRESHOLD        = 0.5f;
-constexpr int   DEBOUNCE_WINDOWS = 1;   // inferences to ignore after a counted stitch
+constexpr float THRESHOLD = 0.5f;
+constexpr int MIN_RUN = 2;   // stitch windows in a row needed to count a stitch; counted as soon as the run reaches it
+// ---------------------------------------------------------------------------
+// IMU settings the training data was recorded with (prototype setup)
+// ---------------------------------------------------------------------------
+
+constexpr int IMU_ODR_HZ     = 104;
+constexpr int ACCEL_RANGE_G  = 2;
+constexpr int GYRO_RANGE_DPS = 250;

@@ -22,7 +22,7 @@ constexpr gpio_num_t PIN_PGOOD           = GPIO_NUM_34;   // input-only pin
 // ---- I2C bus ----
 constexpr gpio_num_t PIN_I2C_SDA         = GPIO_NUM_21;
 constexpr gpio_num_t PIN_I2C_SCL         = GPIO_NUM_22;
-constexpr uint32_t   I2C_FREQ_HZ         = 400000;
+constexpr uint32_t   I2C_FREQ_HZ         = 100000;
 
 // 7-bit device addresses on the bus
 constexpr uint8_t    I2C_ADDR_IMU        = 0x6A;   // LSM6DSOX (SA0 low)

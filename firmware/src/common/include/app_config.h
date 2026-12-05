@@ -6,15 +6,20 @@
 #pragma once
 
 // ---------------------------------------------------------------------------
-// Motion task
+// Motion tasks (both on one core)
 // ---------------------------------------------------------------------------
 
 // Core 1 is reserved for motion so BLE (core 0) can't delay a 10 ms sample.
-constexpr int MOTION_TASK_CORE        = 1;
-// Above the app/comms tasks, below ESP-IDF's own timer/IPC tasks (max is 24).
-constexpr int MOTION_TASK_PRIORITY    = 20;
+constexpr int MOTION_TASK_CORE = 1;
+
+// Sampling: highest of our tasks, below ESP-IDF's own timer/IPC tasks (max is 24).
+constexpr int SAMPLE_TASK_PRIORITY    = 20;
+constexpr int SAMPLE_TASK_STACK_BYTES = 3 * 1024;
+
+// Inference: below sampling so Invoke() never delays a sample, above app/comms.
+constexpr int INFER_TASK_PRIORITY     = 10;
 // TFLite Invoke() and the float formatting in the timing log need the room.
-constexpr int MOTION_TASK_STACK_BYTES = 8 * 1024;
+constexpr int INFER_TASK_STACK_BYTES  = 8 * 1024;
 
 // One failed I2C read is normal noise; this many in a row means the IMU is gone.
 constexpr int IMU_READ_FAIL_LIMIT        = 10;

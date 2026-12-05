@@ -2,6 +2,7 @@
 // Register values from the LSM6DSOX datasheet (ST DS13121).
 
 #include "drivers/include/lsm6dsox.h"
+#include "model/include/model_params.h"
 #include "board/include/board_init.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -32,6 +33,9 @@ constexpr uint8_t CTRL3_BDU      = 0x40;   // don't update output regs mid-read
 constexpr uint8_t CTRL9_I2C_ONLY = 0xE0 | 0x02;
 
 // ---- Rate and range (must match the prototype / training data) ----
+static_assert(ACCEL_RANGE_G == 2 && GYRO_RANGE_DPS == 250 && IMU_ODR_HZ == 104,
+              "model_params.h IMU settings changed: update CTRL1_XL/CTRL2_G and the sensitivities");
+
 constexpr uint8_t CTRL1_XL_104HZ_2G    = 0x40 | 0x00;   // ODR 104 Hz | FS ±2 g
 constexpr uint8_t CTRL2_G_104HZ_250DPS = 0x40 | 0x00;   // ODR 104 Hz | FS ±250 dps
 
@@ -82,13 +86,13 @@ esp_err_t lsm6dsox_read(imu_sample_t* out)
         return err;
     }
 
-    out->gx = le16(&buf[0])  * GYRO_DPS_PER_LSB;
-    out->gy = le16(&buf[2])  * GYRO_DPS_PER_LSB;
-    out->gz = le16(&buf[4])  * GYRO_DPS_PER_LSB;
-    out->ax = le16(&buf[6])  * ACCEL_G_PER_LSB;
-    out->ay = le16(&buf[8])  * ACCEL_G_PER_LSB;
-    out->az = le16(&buf[10]) * ACCEL_G_PER_LSB;
-
+    out->gx = -le16(&buf[0])  * GYRO_DPS_PER_LSB;
+    out->gy = -le16(&buf[2])  * GYRO_DPS_PER_LSB;
+    out->gz =  le16(&buf[4])  * GYRO_DPS_PER_LSB;
+    out->ax = -le16(&buf[6])  * ACCEL_G_PER_LSB;
+    out->ay = -le16(&buf[8])  * ACCEL_G_PER_LSB;
+    out->az =  le16(&buf[10]) * ACCEL_G_PER_LSB;
+    
     // If the IMU is mounted differently than on the prototype that recorded the
     // training data, remap or flip axes here.
     return ESP_OK;

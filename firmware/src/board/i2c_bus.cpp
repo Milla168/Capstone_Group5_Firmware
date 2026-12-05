@@ -26,6 +26,7 @@ esp_err_t I2cBus::addDevice(uint8_t addr, i2c_master_dev_handle_t* out)
     dev.dev_addr_length = I2C_ADDR_BIT_LEN_7;
     dev.device_address = addr;
     dev.scl_speed_hz = hz_;
+    dev.scl_wait_us = 10000;   // let slaves stretch SCL up to 10 ms; ESP32 default is 2 ms
     return i2c_master_bus_add_device(bus_, &dev, out);
 }
 
