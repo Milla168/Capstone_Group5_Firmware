@@ -25,6 +25,9 @@ constexpr int INFER_TASK_STACK_BYTES  = 8 * 1024;
 constexpr int IMU_READ_FAIL_LIMIT        = 10;
 constexpr int IMU_FAIL_LOG_INTERVAL_MS   = 1000;
 
+// Battery Sampling
+constexpr int BATTERY_POLL_PERIOD_MS = 60 * 1000;
+
 // ---------------------------------------------------------------------------
 // Queues
 // ---------------------------------------------------------------------------
