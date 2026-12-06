@@ -110,11 +110,11 @@ dependencies:
   idf:
     source:
       type: idf
-    version: 5.5.3
+    version: 6.1.0
 direct_dependencies:
 - espp/lsm6dso
 - espressif/esp-tflite-micro
 - idf
 manifest_hash: cd18f1176d380fdd5668ab9dfd3a2846a20c2e962af7a079a299c45e5ee7fb06
 target: esp32
-version: 2.0.0
+version: 3.0.0
