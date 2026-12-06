@@ -23,6 +23,9 @@ public:
     // Store the count (served on read) and notify the app if it subscribed.
     void publishCount(uint32_t sessionId, uint32_t count);
 
+    // Store the battery percentage (served on read) and notify app if it subscribed
+    void publishBatteryPct(uint8_t pct);
+
     //for testing, remove when event queue implemented
     struct Handlers {
         void (*onResume)() = nullptr;                  // app wrote 0 to Pause

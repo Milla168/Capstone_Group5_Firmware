@@ -45,6 +45,7 @@ static void onSetCount(uint32_t count)
     ESP_LOGI(TAG, "RX  Counter write -> count = %lu", (unsigned long)count);
 }
 
+
 extern "C" void app_main()
 {
     ESP_LOGI(TAG, "===== BLE TEST BUILD =====");
@@ -58,7 +59,7 @@ extern "C" void app_main()
     ESP_ERROR_CHECK(err);
 
     static Comms comms;
-    ESP_ERROR_CHECK(comms.init("Smart_Hook_Test"));
+    ESP_ERROR_CHECK(comms.init("Smart_Hook"));
 
     Comms::Handlers handlers;
     handlers.onResume = onResume;
@@ -69,6 +70,11 @@ extern "C" void app_main()
     comms.enable(); // for the test, enable for bluetooth is immediately turned on, but should theoretically be from button press
 
     bool wasConnected = false;
+
+    //battery percentage -- only changes if different
+    static uint8_t lastBatPct = 0;
+    uint8_t pct = 100;
+
 
     for (;;) {
         // ---- Connection changes
@@ -90,8 +96,13 @@ extern "C" void app_main()
             comms.publishCount(0, count);
             ESP_LOGI(TAG, "TX  count = %lu", (unsigned long)count);
         }
-
-        vTaskDelay(pdMS_TO_TICKS(1000));
+        if(connected){
+            //testing battery percentage
+            pct = (pct == 0) ? 100 : pct - 1; // in the real code, it should 
+            comms.publishBatteryPct(pct); 
+            ESP_LOGI(TAG, "TX  battery = %u%%", pct);
+        }
+        vTaskDelay(pdMS_TO_TICKS(2000));
     }
 }
 

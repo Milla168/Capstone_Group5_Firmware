@@ -35,20 +35,29 @@ const ble_uuid128_t kCounterUuid = BLE_UUID128_INIT(
 const ble_uuid128_t kPauseUuid = BLE_UUID128_INIT(
     0x1d, 0x4f, 0xf2, 0x31, 0x86, 0x5f, 0xf9, 0x8d,
     0xdc, 0x4e, 0x93, 0xd7, 0xfb, 0xe3, 0x85, 0xe0);
- 
+
+// b8c9c0b3-3812-4fa6-8fb9-fb8cd2afa1c7
+const ble_uuid128_t kBatteryUuid = BLE_UUID128_INIT(
+    0xc7, 0xa1, 0xaf, 0xd2, 0x8c, 0xfb, 0xb9, 0x8f,
+    0xa6, 0x4f, 0x12, 0x38, 0xb3, 0xc0, 0xc9, 0xb8);
+
 // state
 // Touched from both the super loop and the NimBLE host task.
  
 const char* s_name = "Smart_Hook";
 uint8_t s_ownAddrType = 0;
 uint16_t s_counterHandle = 0;
- 
+uint16_t s_batteryHandle = 0;  
+
 std::atomic<bool> s_synced{false};      // host stack ready
 std::atomic<bool> s_enabled{false};     // app wants BLE on
 std::atomic<bool> s_connected{false};
 std::atomic<bool> s_subscribed{false};  // app enabled notifications on Counter
 std::atomic<uint16_t> s_connHandle{BLE_HS_CONN_HANDLE_NONE};
 std::atomic<uint32_t> s_count{0};
+
+std::atomic<bool> s_batterySubscribed{false};  // app enabled notifications on Battery Percentage
+std::atomic<uint16_t> s_batteryPct{0};
 
 //for testing, remove when event queue implemented
 Comms::Handlers s_handlers; 
@@ -113,6 +122,14 @@ int pauseAccess(uint16_t, uint16_t, ble_gatt_access_ctxt* ctxt, void*)
 
     return 0;
 }
+
+int batteryAccess(uint16_t, uint16_t, ble_gatt_access_ctxt* ctxt, void*){
+    if (ctxt->op != BLE_GATT_ACCESS_OP_READ_CHR){
+        return BLE_ATT_ERR_UNLIKELY; // app can only read battery
+    }
+    const uint8_t pct = s_batteryPct.load(); 
+    return os_mbuf_append(ctxt->om, &pct, sizeof(pct)) == 0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
+}
  
 // GATT table. Filled in at init() so field order doesn't depend on the NimBLE version.
 ble_gatt_chr_def s_chrs[3] = {};
@@ -128,8 +145,13 @@ void buildGattTable()
     s_chrs[1].uuid = &kPauseUuid.u;
     s_chrs[1].access_cb = pauseAccess;
     s_chrs[1].flags = BLE_GATT_CHR_F_WRITE;
+
+    s_chrs[2].uuid = &kBatteryUuid.u; 
+    s_chrs[2].access_cb = batteryAccess;
+    s_chrs[2].flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_NOTIFY;
+    s_chrs[2].val_handle = &s_batteryHandle;
  
-    // s_chrs[2] stays zeroed: end of list
+    // s_chrs[3] stays zeroed: end of list
  
     s_svcs[0].type = BLE_GATT_SVC_TYPE_PRIMARY;
     s_svcs[0].uuid = &kServiceUuid.u;
@@ -157,6 +179,7 @@ int gapEvent(ble_gap_event* event, void*)
         s_connected = false;
         s_subscribed = false;
         s_connHandle = BLE_HS_CONN_HANDLE_NONE;
+        s_batterySubscribed = false;
         startAdvertising();  // so the app can reconnect, as in the prototype
         break;
  
@@ -167,6 +190,8 @@ int gapEvent(ble_gap_event* event, void*)
     case BLE_GAP_EVENT_SUBSCRIBE:
         if (event->subscribe.attr_handle == s_counterHandle) {
             s_subscribed = event->subscribe.cur_notify;
+        } else if(event->subscribe.attr_handle == s_batteryHandle) {
+            s_batterySubscribed = event->subscribe.cur_notify;
         }
         break;
  
@@ -312,6 +337,18 @@ void Comms::publishCount(uint32_t /*sessionId*/, uint32_t count)
     os_mbuf* om = ble_hs_mbuf_from_flat(&count, sizeof(count));
     if (om != nullptr) {
         ble_gatts_notify_custom(conn, s_counterHandle, om);  // takes ownership of om
+    }
+}
+void Comms::publishBatteryPct(uint8_t pct){
+
+    s_batteryPct = pct; 
+    const uint16_t conn = s_connHandle.load();
+    if (!s_connected || !s_batterySubscribed || conn == BLE_HS_CONN_HANDLE_NONE) {
+        return;
+    }
+    os_mbuf* om = ble_hs_mbuf_from_flat(&pct, sizeof(pct));
+    if (om != nullptr) {
+        ble_gatts_notify_custom(conn, s_batteryHandle, om);
     }
 }
  
