@@ -8,5 +8,7 @@ namespace board {
 esp_err_t init();
 
 I2cBus& i2c();
+I2cDevice& imu();         // LSM6DSOX at I2C_ADDR_IMU
+I2cDevice& fuelGauge();   // fuel gauge at I2C_ADDR_FUEL_GAUGE
 
 }  // namespace board
