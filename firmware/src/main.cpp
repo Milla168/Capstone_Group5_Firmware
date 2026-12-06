@@ -7,7 +7,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
-
 #include "board/include/board_init.h"
 #include "common/include/app_config.h"
 #include "common/include/queue_events.h"
@@ -30,14 +29,14 @@ extern "C" void app_main()
     if (!have_battery) ESP_LOGW(TAG, "battery service disabled");
 
     // Stop/restart check: run 5.5 s, stop 3 s, restart. Remove once verified.
-    // motion_start();
-    // ESP_LOGI(TAG, "motion started");
-    // vTaskDelay(pdMS_TO_TICKS(5500));
-    // motion_stop();
-    // ESP_LOGI(TAG, "motion stopped");
-    // vTaskDelay(pdMS_TO_TICKS(3000));
-    // motion_start();
-    // ESP_LOGI(TAG, "motion restarted");
+    motion_start();
+    ESP_LOGI(TAG, "motion started");
+    vTaskDelay(pdMS_TO_TICKS(5500));
+    motion_stop();
+    ESP_LOGI(TAG, "motion stopped");
+    vTaskDelay(pdMS_TO_TICKS(3000));
+    motion_start();
+    ESP_LOGI(TAG, "motion restarted");
 
         const TickType_t batt_period = pdMS_TO_TICKS(BATTERY_POLL_PERIOD_MS);
     TickType_t last_batt = xTaskGetTickCount() - batt_period;   // first poll right away
