@@ -39,7 +39,6 @@ static const char* TAG = "main";
 constexpr int APP_LOOP_PERIOD_MS = 20;   // button polling and LED blink resolution
 
 // ---------------------------------------------------------------- drivers
-static Bq27427 s_gauge;
 static Button  s_btnPwr(PIN_PWR_BUTTON, true, 2000);   // 2 s hold -> wake / shutdown
 static Button  s_btnBle(PIN_BT_BUTTON, true, 2000);   // 5 s hold -> advertise
 static Led     s_ledPwr;
@@ -79,8 +78,8 @@ static void on_set_count(uint32_t count)
 static void register_ble_handlers()
 {
     Comms::Handlers h;
-    // h.onConnect    = [] { post(EVT_BLE_CONNECTED); };
-    // h.onDisconnect = [] { post(EVT_BLE_DISCONNECTED); };
+    h.onConnect    = [] { post(EVT_BLE_CONNECTED); };
+    h.onDisconnect = [] { post(EVT_BLE_DISCONNECTED); };
     h.onPause      = [] { post(EVT_APP_PAUSE); };
     h.onResume     = [] { post(EVT_APP_RESUME); };
     h.onSetCount   = on_set_count;

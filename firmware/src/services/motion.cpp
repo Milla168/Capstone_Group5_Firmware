@@ -169,7 +169,7 @@ static void inference_task(void*)
             ESP_LOGW(TAG, "inference failed (%s)", esp_err_to_name(err));
             continue;
         }
-        ESP_LOGI(TAG, "t=%lu ms prob=%.3f invoke=%lld us", (unsigned long)t_ms, prob, (long long)dt_us);
+        //ESP_LOGI(TAG, "t=%lu ms prob=%.3f invoke=%lld us", (unsigned long)t_ms, prob, (long long)dt_us);
 
         if (gen != s_generation.load()) {
             continue;   // motion was restarted while this window was in flight

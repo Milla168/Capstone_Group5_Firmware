@@ -56,6 +56,13 @@ void DeviceStateMachine::begin()
 
 void DeviceStateMachine::handle(const app_event_t& e)
 {
+
+    if (e.type == EVT_APP_SET_COUNT && state_ != State::Connected) {
+    ESP_LOGW(TAG, "set count %lu ignored in %s, internal=%lu",
+                (unsigned long)e.data.set_count.count, name(state_),
+                (unsigned long)session_get_total());
+    }
+
     // ---- Applies to every Running state (Idle, Advertising, Connected)
     if (isRunning(state_)) {
         if (e.type == EVT_PWR_LONG_PRESS) {
@@ -110,6 +117,9 @@ void DeviceStateMachine::handle(const app_event_t& e)
             break;
 
         case EVT_APP_SET_COUNT:
+            ESP_LOGI(TAG, "set count from app: internal=%lu -> %lu%s",
+                     (unsigned long)session_get_total(),
+                     (unsigned long)e.data.set_count.count, paused_ ? " (paused)" : "");
             session_set_count(e.data.set_count.count);
             sendCount();
             break;
@@ -225,10 +235,13 @@ void DeviceStateMachine::setPaused(bool paused)
 {
     paused_ = paused;
     if (paused_) motion_stop(); else motion_start();  // Inference/Motion handle the IMU INT and sampling
-    ESP_LOGI(TAG, "counting %s", paused_ ? "paused" : "running");
+    ESP_LOGI(TAG, "counting %s, internal count=%lu", paused_ ? "paused" : "running",
+             (unsigned long)session_get_total());
 }
 
 void DeviceStateMachine::sendCount()
 {
-    comms_.publishCount(0, session_get_total());   // 0 = no session ID yet; Comms ignores it
+    const uint32_t total = session_get_total();
+    ESP_LOGI(TAG, "send count=%lu (%s)", (unsigned long)total, name(state_));
+    comms_.publishCount(0, total);   // 0 = no session ID yet; Comms ignores it
 }

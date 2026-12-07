@@ -23,9 +23,6 @@ public:
     DeviceStateMachine(Ui& ui, Comms& comms, Power& power)
         : ui_(ui), comms_(comms), power_(power) {}
 
-    // Runs the device: begin(), then the app loop. Never returns.
-    [[noreturn]] void run(bool haveBattery);
-    
     void begin();                         // call once, after all services are initialised
     void handle(const app_event_t& e);    // call for every event from the app queue
     void tick(int64_t nowMs);             // call every loop pass: timeouts
