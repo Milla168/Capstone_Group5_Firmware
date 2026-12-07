@@ -13,6 +13,7 @@
 #include "common/include/queue_events.h"
 #include "drivers/include/lsm6dsox.h"
 #include "services/include/motion.h"
+#include "app/include/stitch_session.h"
 
 static const char* TAG = "main";
 
@@ -20,6 +21,7 @@ extern "C" void app_main()
 {
     ESP_ERROR_CHECK(board::init());
     ESP_ERROR_CHECK(lsm6dsox_init());
+    session_reset();
 
     QueueHandle_t app_queue = xQueueCreate(APP_QUEUE_LENGTH, sizeof(app_event_t));
     configASSERT(app_queue);
@@ -39,8 +41,9 @@ extern "C" void app_main()
     for (;;) {
         if (xQueueReceive(app_queue, &ev, portMAX_DELAY) != pdTRUE) continue;
         if (ev.type == EVT_STITCH) {
-            printf("STITCH total=%lu prob=%.3f t=%lu ms\n", (unsigned long)motion_get_stitch_count(),
-                   ev.data.stitch.prob, (unsigned long)ev.data.stitch.t_ms);
-        }
+            const uint32_t total = session_add_stitch();
+            printf("STITCH total=%lu prob=%.3f t=%lu ms\n", (unsigned long)total,
+                ev.data.stitch.prob, (unsigned long)ev.data.stitch.t_ms);
+        } 
     }
 }
