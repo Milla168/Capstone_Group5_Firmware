@@ -25,9 +25,9 @@ typedef enum {
     EVT_APP_SET_COUNT, 
 
     // Battery service
-    EVT_LOW_BATTERY
+    EVT_LOW_BATTERY,
 
-    EVT_BATT_UPDATE,
+    EVT_BATT_UPDATE
 } app_event_type_t;
 
 // Payload of EVT_STITCH

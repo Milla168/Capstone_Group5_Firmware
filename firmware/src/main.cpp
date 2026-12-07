@@ -12,6 +12,7 @@
 #include "common/include/queue_events.h"
 #include "drivers/include/lsm6dsox.h"
 #include "services/include/motion.h"
+#include "app/include/stitch_session.h"
 #include "services/include/battery.h"
 
 static const char* TAG = "main";
@@ -20,6 +21,7 @@ extern "C" void app_main()
 {
     ESP_ERROR_CHECK(board::init());
     ESP_ERROR_CHECK(lsm6dsox_init());
+    session_reset();
 
     QueueHandle_t app_queue = xQueueCreate(APP_QUEUE_LENGTH, sizeof(app_event_t));
     configASSERT(app_queue);
@@ -53,9 +55,10 @@ extern "C" void app_main()
         if (xQueueReceive(app_queue, &ev, wait) != pdTRUE) continue;
 
         if (ev.type == EVT_STITCH) {
-            printf("STITCH total=%lu prob=%.3f t=%lu ms\n", (unsigned long)motion_get_stitch_count(),
+            const uint32_t total = session_add_stitch();
+            printf("STITCH total=%lu prob=%.3f t=%lu ms\n", (unsigned long)total,
                 ev.data.stitch.prob, (unsigned long)ev.data.stitch.t_ms);
-        } else if (ev.type == EVT_BATT_UPDATE) {
+        }  else if (ev.type == EVT_BATT_UPDATE) {
             printf("BATTERY %u %%%s%s\n", ev.data.batt.pct,
                 ev.data.batt.low ? " LOW" : "", ev.data.batt.critical ? " CRITICAL" : "");
         }

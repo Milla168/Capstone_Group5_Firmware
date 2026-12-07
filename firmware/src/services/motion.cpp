@@ -37,7 +37,6 @@ static std::atomic<bool> s_running{false};
 
 // Bumped on every start; windows from an earlier run are not counted.
 static std::atomic<uint32_t> s_generation{0};
-static std::atomic<uint32_t> s_stitch_count{0};
 
 // ---- Sample task state (only the sample task touches these) ----
 static float   s_ring[WINDOW_LENGTH][NUM_CHANNELS];
@@ -176,8 +175,6 @@ static void inference_task(void*)
             continue;   // motion was restarted while this window was in flight
         }
         if (stitch_detect_update(prob)) {
-            s_stitch_count.fetch_add(1);
-
             app_event_t ev = {};
             ev.type              = EVT_STITCH;
             ev.data.stitch.prob  = prob;
@@ -223,9 +220,4 @@ void motion_start()
 void motion_stop()
 {
     s_running.store(false);
-}
-
-uint32_t motion_get_stitch_count()
-{
-    return s_stitch_count.load();
 }

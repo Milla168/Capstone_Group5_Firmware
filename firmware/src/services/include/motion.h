@@ -17,6 +17,3 @@ void motion_start();
 
 // Stop sampling. Takes effect within one sample period.
 void motion_stop();
-
-// total stitches detected; safe to read from any task
-uint32_t motion_get_stitch_count();   
