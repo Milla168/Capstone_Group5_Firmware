@@ -42,8 +42,12 @@ void DeviceStateMachine::begin()
         return;
     }
 
-    // TODO: decide what a cold power-on (battery connected, brownout, watchdog reset)
-    //       should do. Table 1 says Boot -> Idle once init is done.
+    // cold power on
+    if (power_.resetReason() != ESP_RST_DEEPSLEEP) {
+        ESP_LOGI(TAG, "cold boot, sleeping until PWR is pressed");
+        transition(State::Off);
+        return;
+    }
 
     transition(State::Idle);  // "init done"
 }
@@ -163,7 +167,7 @@ void DeviceStateMachine::transition(State next)
 void DeviceStateMachine::onExit(State s)
 {
     if (s == State::Connected) {
-        motion_stop();;  // stop sampling as soon as we leave Connected
+        motion_stop();  // stop sampling as soon as we leave Connected
     }
 }
 
