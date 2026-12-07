@@ -6,6 +6,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <stdbool.h>
 
 typedef enum {
     EVT_STITCH,
@@ -26,6 +27,7 @@ typedef enum {
     // Battery service
     EVT_LOW_BATTERY
 
+    EVT_BATT_UPDATE,
 } app_event_type_t;
 
 // Payload of EVT_STITCH
@@ -39,11 +41,18 @@ typedef struct {
     uint32_t count; // new count written by the app
 } set_count_t; 
 
+// Payload of EVT_BATT_UPDATE
+typedef struct {
+    uint8_t pct;        // state of charge, 0..100
+    bool    low;        // gauge SOC1 flag
+    bool    critical;   // gauge SOCF flag
+} batt_update_t;
 
 typedef struct {
     app_event_type_t type;
     union {                      // each event type adds its own payload here, unused if no payload
         stitch_result_t stitch;
         set_count_t set_count;
+        batt_update_t   batt;
     } data;
 } app_event_t;
