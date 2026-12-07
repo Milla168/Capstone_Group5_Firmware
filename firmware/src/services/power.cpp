@@ -48,7 +48,7 @@ void Power::enterDeepSleep(){
         vTaskDelay(pdMS_TO_TICKS(20));
     }
 
-    ESP_LOGI(TAG, "entering deep sleep (IMU left running)");
+    ESP_LOGI(TAG, "entering deep sleep");
 
     rtc_gpio_pullup_en(PIN_PWR_BUTTON);
     rtc_gpio_pulldown_dis(PIN_PWR_BUTTON);
