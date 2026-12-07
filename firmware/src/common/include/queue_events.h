@@ -17,7 +17,7 @@ typedef enum {
 
     // BLE connection
     EVT_BLE_CONNECTED, 
-    EVt_BLE_DISCONNECTED, 
+    EVT_BLE_DISCONNECTED, 
 
     // Commands from phone app (comms handlers)
     EVT_APP_PAUSE, 
@@ -25,8 +25,6 @@ typedef enum {
     EVT_APP_SET_COUNT, 
 
     // Battery service
-    EVT_LOW_BATTERY,
-
     EVT_BATT_UPDATE
 } app_event_type_t;
 

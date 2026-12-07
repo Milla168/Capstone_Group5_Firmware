@@ -1,8 +1,18 @@
-#include "app/device_state_machine.hpp"
-#include "common/time.hpp"
+#include "app/include/device_state_machine.h"
+#include "esp_timer.h"
+#include "services/include/motion.h"
+#include "app/include/stitch_session.h"
+#include "common/include/queue_events.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "common/include/app_config.h"
+#include "common/include/app_queue.h"
+#include "services/include/battery.h"
 
 static const char* TAG = "fsm";
+static int64_t now_ms() { return esp_timer_get_time() / 1000; }
+constexpr int APP_LOOP_PERIOD_MS = 20;   // button polling and LED blink resolution
 
 static const char* name(State s)
 {
@@ -40,13 +50,20 @@ void DeviceStateMachine::begin()
 
 // ================================================================= events
 
-void DeviceStateMachine::handle(const Event& e)
+void DeviceStateMachine::handle(const app_event_t& e)
 {
     // ---- Applies to every Running state (Idle, Advertising, Connected)
     if (isRunning(state_)) {
-        if (e.type == EventType::PwrLongPress || e.type == EventType::LowBattery) {
-            ESP_LOGI(TAG, "%s", e.type == EventType::LowBattery ? "battery low" : "PWR pressed");
+        if (e.type == EVT_PWR_LONG_PRESS) {
+            ESP_LOGI(TAG, "PWR pressed");
             transition(State::Shutdown);
+            return;
+        }
+        if (e.type == EVT_BATT_UPDATE) {
+            comms_.publishBatteryPct(e.data.batt.pct);   // stored for reads; notifies if a phone is subscribed
+            if (e.data.batt.critical) {
+                transition(State::Shutdown);
+            }
             return;
         }
     }
@@ -54,40 +71,42 @@ void DeviceStateMachine::handle(const Event& e)
     // ---- Per-state
     switch (state_) {
     case State::Idle:
-        if (e.type == EventType::BleLongPress) {
+        if (e.type == EVT_BLE_LONG_PRESS) {
             transition(State::Advertising);
         }
         break;
 
     case State::Advertising:
-        if (e.type == EventType::BleConnected) {
+        if (e.type == EVT_BLE_CONNECTED) {
             transition(State::Connected);
         }
         break;
 
     case State::Connected:
         switch (e.type) {
-        case EventType::BleDisconnected:
+        case EVT_BLE_DISCONNECTED:
             transition(State::Advertising);  // give the phone a chance to reconnect
             break;
 
-        case EventType::StitchDetected:
+        case EVT_STITCH:
             if (!paused_) {
-                session_.onStitch(now_ms()); 
+                const uint32_t total = session_add_stitch();
+                ESP_LOGI(TAG, "STITCH total=%lu prob=%.3f t=%lu ms", (unsigned long)total,
+                         e.data.stitch.prob, (unsigned long)e.data.stitch.t_ms);
                 sendCount();
             }
             break;
 
-        case EventType::AppPause:
+        case EVT_APP_PAUSE:
             setPaused(true);
             break;
 
-        case EventType::AppResume:
+        case EVT_APP_RESUME:
             setPaused(false);
             break;
 
-        case EventType::AppSetCount:
-            session_.setCount(e.arg);
+        case EVT_APP_SET_COUNT:
+            session_set_count(e.data.set_count.count);
             sendCount();
             break;
 
@@ -144,7 +163,7 @@ void DeviceStateMachine::transition(State next)
 void DeviceStateMachine::onExit(State s)
 {
     if (s == State::Connected) {
-        inference_.setEnabled(false);  // stop sampling as soon as we leave Connected
+        motion_stop();;  // stop sampling as soon as we leave Connected
     }
 }
 
@@ -154,13 +173,13 @@ void DeviceStateMachine::onEnter(State s)
     case State::Idle:
         // BLE off, IMU idle, inference off
         comms_.disable();
-        inference_.setEnabled(false);
+        motion_stop();;
         ui_.setMode(UiMode::Idle);
         break;
 
     case State::Advertising:
         // Advertising (3 min timeout in tick), IMU idle, inference off
-        inference_.setEnabled(false);
+        motion_stop();;
         comms_.enable();
         ui_.setMode(UiMode::Advertising);
         break;
@@ -174,7 +193,7 @@ void DeviceStateMachine::onEnter(State s)
 
     case State::Shutdown:
         // Send the final count, then Off after kShutdownFlushMs (tick)
-        inference_.setEnabled(false);
+        motion_stop();;
         ui_.setMode(UiMode::Off);
         sendCount();  // only goes out if a phone is connected and subscribed
         // TODO: persist the count if it should survive Off: session_.save();
@@ -182,7 +201,7 @@ void DeviceStateMachine::onEnter(State s)
 
     case State::Off:
         comms_.disable();
-        inference_.setEnabled(false);
+        motion_stop();;
         ui_.setMode(UiMode::Off);
         power_.enterDeepSleep();  // does not return; PWR press wakes into Boot
 
@@ -201,11 +220,11 @@ bool DeviceStateMachine::isRunning(State s)
 void DeviceStateMachine::setPaused(bool paused)
 {
     paused_ = paused;
-    inference_.setEnabled(!paused_);  // Inference/Motion handle the IMU INT and sampling
+    if (paused_) motion_stop(); else motion_start();  // Inference/Motion handle the IMU INT and sampling
     ESP_LOGI(TAG, "counting %s", paused_ ? "paused" : "running");
 }
 
 void DeviceStateMachine::sendCount()
 {
-    comms_.publishCount(session_.id(), session_.count());
+    comms_.publishCount(0, session_get_total());   // 0 = no session ID yet; Comms ignores it
 }
