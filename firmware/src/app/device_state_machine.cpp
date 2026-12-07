@@ -1,0 +1,211 @@
+#include "app/device_state_machine.hpp"
+#include "common/time.hpp"
+#include "esp_log.h"
+
+static const char* TAG = "fsm";
+
+static const char* name(State s)
+{
+    switch (s) {
+    case State::Boot:        return "BOOT";
+    case State::Idle:        return "IDLE";
+    case State::Advertising: return "ADVERTISING";
+    case State::Connected:   return "CONNECTED";
+    case State::Shutdown:    return "SHUTDOWN";
+    case State::Off:         return "OFF";
+    }
+    return "?";
+}
+
+// ================================================================= BOOT
+
+void DeviceStateMachine::begin()
+{
+    state_ = State::Boot;
+    enteredMs_ = now_ms();
+    ui_.setMode(UiMode::Boot);  // power LED on
+
+    // Woken from Off by the PWR button: only stay on if it's held for 2 s
+    if (power_.resetReason() == ESP_RST_DEEPSLEEP && !power_.wakeButtonHeld(kWakeHoldMs)) {
+        ESP_LOGI(TAG, "PWR not held long enough, back to sleep");
+        transition(State::Off);
+        return;
+    }
+
+    // TODO: decide what a cold power-on (battery connected, brownout, watchdog reset)
+    //       should do. Table 1 says Boot -> Idle once init is done.
+
+    transition(State::Idle);  // "init done"
+}
+
+// ================================================================= events
+
+void DeviceStateMachine::handle(const Event& e)
+{
+    // ---- Applies to every Running state (Idle, Advertising, Connected)
+    if (isRunning(state_)) {
+        if (e.type == EventType::PwrLongPress || e.type == EventType::LowBattery) {
+            ESP_LOGI(TAG, "%s", e.type == EventType::LowBattery ? "battery low" : "PWR pressed");
+            transition(State::Shutdown);
+            return;
+        }
+    }
+
+    // ---- Per-state
+    switch (state_) {
+    case State::Idle:
+        if (e.type == EventType::BleLongPress) {
+            transition(State::Advertising);
+        }
+        break;
+
+    case State::Advertising:
+        if (e.type == EventType::BleConnected) {
+            transition(State::Connected);
+        }
+        break;
+
+    case State::Connected:
+        switch (e.type) {
+        case EventType::BleDisconnected:
+            transition(State::Advertising);  // give the phone a chance to reconnect
+            break;
+
+        case EventType::StitchDetected:
+            if (!paused_) {
+                session_.onStitch(now_ms()); 
+                sendCount();
+            }
+            break;
+
+        case EventType::AppPause:
+            setPaused(true);
+            break;
+
+        case EventType::AppResume:
+            setPaused(false);
+            break;
+
+        case EventType::AppSetCount:
+            session_.setCount(e.arg);
+            sendCount();
+            break;
+
+        default:
+            break;
+        }
+        break;
+
+    case State::Boot:
+    case State::Shutdown:
+    case State::Off:
+        break;  // nothing handled
+    }
+}
+
+void DeviceStateMachine::tick(int64_t nowMs)
+{
+    const int64_t inState = nowMs - enteredMs_;
+
+    switch (state_) {
+    case State::Advertising:
+        if (inState >= kAdvertisingTimeoutMs) {
+            ESP_LOGI(TAG, "no connection after 3 min");
+            transition(State::Idle);
+        }
+        break;
+
+    case State::Shutdown:
+        // "Final count sent": give the notification time to go out, then power off.
+        // TODO: wait for BLE_GAP_EVENT_NOTIFY_TX instead of a fixed delay if needed.
+        if (inState >= kShutdownFlushMs) {
+            transition(State::Off);
+        }
+        break;
+
+    default:
+        break;
+    }
+}
+
+// ================================================================= transitions
+
+void DeviceStateMachine::transition(State next)
+{
+    if (next == state_) return;
+    ESP_LOGI(TAG, "%s -> %s", name(state_), name(next));
+
+    onExit(state_);
+    state_ = next;
+    enteredMs_ = now_ms();
+    onEnter(next);
+}
+
+void DeviceStateMachine::onExit(State s)
+{
+    if (s == State::Connected) {
+        inference_.setEnabled(false);  // stop sampling as soon as we leave Connected
+    }
+}
+
+void DeviceStateMachine::onEnter(State s)
+{
+    switch (s) {
+    case State::Idle:
+        // BLE off, IMU idle, inference off
+        comms_.disable();
+        inference_.setEnabled(false);
+        ui_.setMode(UiMode::Idle);
+        break;
+
+    case State::Advertising:
+        // Advertising (3 min timeout in tick), IMU idle, inference off
+        inference_.setEnabled(false);
+        comms_.enable();
+        ui_.setMode(UiMode::Advertising);
+        break;
+
+    case State::Connected:
+        // Connected + notifying, IMU INT starts sampling and detection
+        ui_.setMode(UiMode::Connected);
+        sendCount();       // app sees the current count straight away
+        setPaused(false);  // counting starts on connect, as in the prototype
+        break;
+
+    case State::Shutdown:
+        // Send the final count, then Off after kShutdownFlushMs (tick)
+        inference_.setEnabled(false);
+        ui_.setMode(UiMode::Off);
+        sendCount();  // only goes out if a phone is connected and subscribed
+        // TODO: persist the count if it should survive Off: session_.save();
+        break;
+
+    case State::Off:
+        comms_.disable();
+        inference_.setEnabled(false);
+        ui_.setMode(UiMode::Off);
+        power_.enterDeepSleep();  // does not return; PWR press wakes into Boot
+
+    case State::Boot:
+        break;
+    }
+}
+
+// ================================================================= helpers
+
+bool DeviceStateMachine::isRunning(State s)
+{
+    return s == State::Idle || s == State::Advertising || s == State::Connected;
+}
+
+void DeviceStateMachine::setPaused(bool paused)
+{
+    paused_ = paused;
+    inference_.setEnabled(!paused_);  // Inference/Motion handle the IMU INT and sampling
+    ESP_LOGI(TAG, "counting %s", paused_ ? "paused" : "running");
+}
+
+void DeviceStateMachine::sendCount()
+{
+    comms_.publishCount(session_.id(), session_.count());
+}
