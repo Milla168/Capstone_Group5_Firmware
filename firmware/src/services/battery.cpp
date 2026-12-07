@@ -62,6 +62,9 @@ void battery_poll()
         s_last.critical = critical;
     }
 
+    ESP_LOGI(TAG, "SOC %u %%, %u mV, flags 0x%04x, low=%d, critical=%d",
+            pct, s_last.mv, s_last.flags, s_last.low, s_last.critical);
+
     app_event_t ev = {};
     ev.type          = EVT_BATT_UPDATE;
 

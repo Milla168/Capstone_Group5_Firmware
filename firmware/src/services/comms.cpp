@@ -169,6 +169,7 @@ int gapEvent(ble_gap_event* event, void*)
             s_connHandle = event->connect.conn_handle;
             s_connected = true;
             ESP_LOGI(TAG, "connected");
+        if (s_handlers.onConnect) s_handlers.onConnect();
         } else {
             startAdvertising();  // connection attempt failed
         }
@@ -180,6 +181,7 @@ int gapEvent(ble_gap_event* event, void*)
         s_subscribed = false;
         s_connHandle = BLE_HS_CONN_HANDLE_NONE;
         s_batterySubscribed = false;
+        if (s_handlers.onDisconnect) s_handlers.onDisconnect();
         startAdvertising();  // so the app can reconnect, as in the prototype
         break;
  
@@ -329,16 +331,26 @@ bool Comms::connected() const { return s_connected; }
 void Comms::publishCount(uint32_t /*sessionId*/, uint32_t count)
 {
     s_count = count;  // always kept, so a read returns the latest value
- 
+
     const uint16_t conn = s_connHandle.load();
     if (!s_connected || !s_subscribed || conn == BLE_HS_CONN_HANDLE_NONE) {
+        ESP_LOGI(TAG, "TX count=%lu stored only (%s)", (unsigned long)count,
+                 !s_connected ? "not connected" : "app not subscribed");
         return;
     }
     os_mbuf* om = ble_hs_mbuf_from_flat(&count, sizeof(count));
-    if (om != nullptr) {
-        ble_gatts_notify_custom(conn, s_counterHandle, om);  // takes ownership of om
+    if (om == nullptr) {
+        ESP_LOGW(TAG, "TX count=%lu failed: no buffer", (unsigned long)count);
+        return;
+    }
+    const int rc = ble_gatts_notify_custom(conn, s_counterHandle, om);  // takes ownership of om
+    if (rc == 0) {
+        ESP_LOGI(TAG, "TX count=%lu notified", (unsigned long)count);
+    } else {
+        ESP_LOGW(TAG, "TX count=%lu notify failed rc=%d", (unsigned long)count, rc);
     }
 }
+
 void Comms::publishBatteryPct(uint8_t pct){
 
     s_batteryPct = pct; 

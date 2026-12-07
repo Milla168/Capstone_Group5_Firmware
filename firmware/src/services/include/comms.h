@@ -31,6 +31,8 @@ public:
         void (*onResume)() = nullptr;                  // app wrote 0 to Pause
         void (*onPause)() = nullptr;                   // app wrote 1 to Pause
         void (*onSetCount)(uint32_t count) = nullptr;  // app wrote a count to Counter
+        void (*onConnect)() = nullptr;                 // phone connected
+        void (*onDisconnect)() = nullptr;              // phone disconnected
     };
     void setHandlers(const Handlers& handlers);              // call before enable()
 };
